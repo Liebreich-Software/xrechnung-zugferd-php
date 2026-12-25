@@ -1,0 +1,179 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+// Load Composer autoloader if installed, else fall back to zero-install local PSR-4 loader.
+$autoloadCandidates = [
+    __DIR__ . '/../../../autoload.php',
+    __DIR__ . '/../vendor/autoload.php',
+];
+$autoloaded = false;
+foreach ($autoloadCandidates as $candidate) {
+    if (is_file($candidate)) {
+        require $candidate;
+        $autoloaded = true;
+        break;
+    }
+}
+if (!$autoloaded) {
+    spl_autoload_register(static function (string $class): void {
+        $prefix = 'Liebreich\\XRechnung\\';
+        if (!str_starts_with($class, $prefix)) {
+            return;
+        }
+        $rel = str_replace('\\', '/', substr($class, strlen($prefix)));
+        $file = __DIR__ . '/../src/' . $rel . '.php';
+        if (is_file($file)) {
+            require $file;
+        }
+    });
+}
+
+use Liebreich\XRechnung\ReportFormatter;
+use Liebreich\XRechnung\Validator;
+
+/**
+ * @param list<string> $targets
+ * @return list<string>
+ */
+function collectInvoiceFiles(array $targets, bool $recursive): array
+{
+    $files = [];
+    foreach ($targets as $target) {
+        if (is_file($target)) {
+            $files[] = $target;
+            continue;
+        }
+        if (is_dir($target)) {
+            if ($recursive) {
+                $iter = new RecursiveIteratorIterator(
+                    new RecursiveDirectoryIterator($target, FilesystemIterator::SKIP_DOTS)
+                );
+                foreach ($iter as $info) {
+                    if ($info instanceof SplFileInfo && $info->isFile()) {
+                        $ext = strtolower($info->getExtension());
+                        if ($ext === 'xml' || $ext === 'pdf') {
+                            $files[] = $info->getPathname();
+                        }
+                    }
+                }
+            } else {
+                $iter = new DirectoryIterator($target);
+                foreach ($iter as $info) {
+                    if ($info->isFile()) {
+                        $ext = strtolower($info->getExtension());
+                        if ($ext === 'xml' || $ext === 'pdf') {
+                            $files[] = $info->getPathname();
+                        }
+                    }
+                }
+            }
+            continue;
+        }
+        fwrite(STDERR, "Error: input path not found: {$target}\n");
+        exit(2);
+    }
+
+    $files = array_values(array_unique($files));
+    sort($files, SORT_STRING);
+    return $files;
+}
+
+$args = array_slice($argv, 1);
+$targets = [];
+$profile = 'auto';
+$format = 'text';
+$lang = 'de';
+$recursive = false;
+$failOnWarning = false;
+
+$count = count($args);
+for ($i = 0; $i < $count; $i++) {
+    $a = $args[$i];
+    if ($a === '-h' || $a === '--help') {
+        $ver = Validator::VERSION;
+        echo <<<TXT
+xrechnung-php-check v{$ver} — Zero-Egress EN 16931 / XRechnung 3.0.2 / ZUGFeRD 2.3 PHP Validator
+
+Usage:
+  xrechnung-php-check [options] <invoice.xml|zugferd.pdf|dir...>
+
+Options:
+  --profile <auto|xrechnung-3.0|en16931>  Validation profile (default: auto)
+  --format <text|json|sarif|junit>        Output format (default: text)
+  --lang <de|en>                          Diagnostic hint language (default: de)
+  -r, --recursive                         Recursively scan directories for .xml/.pdf
+  --fail-on-warning                       Exit 1 when WARNING findings occur
+  -v, --version                           Show version
+  -h, --help                              Show this help
+
+TXT;
+        exit(0);
+    }
+    if ($a === '-v' || $a === '--version') {
+        echo Validator::VERSION . "\n";
+        exit(0);
+    }
+    if ($a === '-r' || $a === '--recursive') {
+        $recursive = true;
+    } elseif ($a === '--fail-on-warning') {
+        $failOnWarning = true;
+    } elseif ($a === '--profile' && isset($args[$i + 1])) {
+        $profile = $args[++$i];
+    } elseif ($a === '--format' && isset($args[$i + 1])) {
+        $format = strtolower($args[++$i]);
+    } elseif ($a === '--lang' && isset($args[$i + 1])) {
+        $lang = strtolower($args[++$i]);
+    } elseif (!str_starts_with($a, '-')) {
+        $targets[] = $a;
+    } else {
+        fwrite(STDERR, "Unknown option: {$a}\n");
+        exit(2);
+    }
+}
+
+if (!in_array($profile, ['auto', 'xrechnung-3.0', 'en16931'], true)) {
+    fwrite(STDERR, "Invalid --profile value: {$profile}\n");
+    exit(2);
+}
+if (!in_array($format, ['text', 'json', 'sarif', 'junit'], true)) {
+    fwrite(STDERR, "Invalid --format value: {$format}\n");
+    exit(2);
+}
+if ($targets === []) {
+    fwrite(STDERR, "Usage: xrechnung-php-check [options] <invoice.xml|zugferd.pdf|dir...>\n");
+    exit(2);
+}
+
+$files = collectInvoiceFiles($targets, $recursive);
+if ($files === []) {
+    fwrite(STDERR, "No .xml or .pdf invoice files found.\n");
+    exit(2);
+}
+
+$validator = new Validator();
+$results = [];
+$totalErrors = 0;
+$totalWarnings = 0;
+
+foreach ($files as $file) {
+    $res = $validator->validateFile($file, $profile);
+    $results[] = $res;
+    $totalErrors += $res->errorCount;
+    $totalWarnings += $res->warningCount;
+}
+
+$passed = $totalErrors === 0 && (!$failOnWarning || $totalWarnings === 0);
+
+if ($format === 'json') {
+    echo ReportFormatter::formatJson($results, $passed, $lang);
+} elseif ($format === 'sarif') {
+    echo ReportFormatter::formatSarif($results);
+} elseif ($format === 'junit') {
+    echo ReportFormatter::formatJunit($results);
+} else {
+    echo ReportFormatter::formatText($results, $lang);
+}
+
+exit($passed ? 0 : 1);

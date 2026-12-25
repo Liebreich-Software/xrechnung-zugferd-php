@@ -1,0 +1,128 @@
+# xrechnung-zugferd-php — Zero-Dependency PHP 8.1+ XRechnung 3.0.2 & ZUGFeRD 2.3 Validator
+
+[![CI Matrix (PHP 8.1–8.4)](https://github.com/Liebreich-Software/xrechnung-zugferd-php/actions/workflows/ci.yml/badge.svg)](https://github.com/Liebreich-Software/xrechnung-zugferd-php/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![PHP 8.1+](https://img.shields.io/badge/PHP-8.1%2B-777BB4.svg)](composer.json)
+
+**100% zero-egress, zero-dependency PHP 8.1+ library & CLI** (`liebreich/xrechnung-zugferd-validator`) for validating German **XRechnung 3.0.2** (UBL 2.1 `Invoice`/`CreditNote` & UN/CEFACT CII `CrossIndustryInvoice`), **ZUGFeRD 2.3 / Factur-X hybrid PDF/A-3** (pure-PHP `ext-zlib` FlateDecode extractor), and **EU EN 16931** electronic invoices — engineered for **Shopware 6**, **WooCommerce**, **Magento**, **OXID**, **JTL**, and PHP ERP pipelines ahead of Germany's **`01.01.2027` B2B E-Rechnung mandate**.
+
+- **Zero Runtime Dependencies & Zero Egress (GDPR / GoBD-safe):** Requires only PHP 8.1+ built-in extensions (`ext-dom`, `ext-libxml`, `ext-zlib`). Zero Composer dependencies, zero JVM/KoSIT startup, zero external HTTP calls — confidential invoices never leave your PHP server or CI runner.
+- **Exact 64-Bit Integer-Cent Arithmetic:** Validates `BR-CO-10`, `BR-CO-11`, `BR-CO-12`, `BR-CO-13`, `BR-CO-14`, `BR-CO-15`, `BR-CO-16`, `BR-S-08`, and `BR-S-09` with exact integer cents — catches even a `0.01 €` Shopware/WooCommerce rounding mismatch with zero IEEE-754 float drift.
+- **Pure-PHP ZUGFeRD 2.3 / Factur-X PDF/A-3 Extractor:** Decompresses `/FlateDecode` embedded XML streams directly in PHP (`ext-zlib`, 10 MiB zip-bomb safety cap) and rejects non-compliant **ZUGFeRD `MINIMUM` / `BASIC WL`** profiles (`ZUGFERD-MINIMUM-UNSUPPORTED`).
+- **Strict German XRechnung 3.0.2 & § 19 UStG Support:**
+  - `XML-XXE-GUARD`: Hard blocks `<!DOCTYPE>`, `<!ENTITY>`, `<?xml-stylesheet>`, null bytes, and `LIBXML_NONET`.
+  - `BR-DE-1`, `BR-DE-2`, `BR-DE-3/4/8/9`, `BR-DE-15` (**ISO 7064 Mod 97-10 Leitweg-ID** checksum without rejecting normal B2B references), `BR-DE-16` (strict `PartyTaxScheme` / `SpecifiedTaxRegistration` — never spoofed by `PartyLegalEntity/CompanyID`), `BR-DE-17`, `BR-DE-21`.
+  - **ISO 13616 Mod-97 IBAN** validation with per-country length checks.
+  - **§ 19 UStG Kleinunternehmer (Category `E`):** Validates `BR-E-05` (`0%` rate), `BR-E-09` (`0.00` VAT), and `BR-E-10` (mandatory exemption reason).
+- **CI/CD Native CLI (`bin/xrechnung-php-check`):** Supports `text`, `json`, **SARIF 2.1.0** (GitHub Code Scanning), and **JUnit XML** (GitLab CI, Jenkins, Bitbucket) plus recursive directory scanning (`-r`).
+
+---
+
+## Installation
+
+### Via Composer (Packagist / VCS)
+
+```bash
+composer require liebreich/xrechnung-zugferd-validator
+```
+
+Or directly from GitHub VCS (works immediately before Packagist indexing):
+
+```json
+{
+  "repositories": [
+    {
+      "type": "vcs",
+      "url": "https://github.com/Liebreich-Software/xrechnung-zugferd-php"
+    }
+  ],
+  "require": {
+    "liebreich/xrechnung-zugferd-validator": "^1.0"
+  }
+}
+```
+
+---
+
+## Quick Start (PHP 8.1+ Library)
+
+```php
+<?php
+
+declare(strict_types=1);
+
+use Liebreich\XRechnung\Validator;
+
+$validator = new Validator();
+
+// Validate UBL 2.1 XML, UN/CEFACT CII XML, or ZUGFeRD 2.3 / Factur-X PDF/A-3
+$result = $validator->validateFile(__DIR__ . '/invoice.pdf');
+
+if (!$result->valid) {
+    foreach ($result->findings as $finding) {
+        printf(
+            "[%s] %s (%s): %s -> Fix: %s\n",
+            $finding->severity,
+            $finding->ruleId,
+            $finding->bt,
+            $finding->message,
+            $finding->remediation
+        );
+    }
+}
+```
+
+---
+
+## CLI Usage (`bin/xrechnung-php-check`)
+
+```bash
+# Single XML or ZUGFeRD PDF/A-3
+vendor/bin/xrechnung-php-check ./invoice.xml
+vendor/bin/xrechnung-php-check ./zugferd-2.3.pdf
+
+# Recursive batch validation with SARIF 2.1.0 or JUnit XML for CI
+vendor/bin/xrechnung-php-check -r --format sarif ./exports/ > xrechnung.sarif
+vendor/bin/xrechnung-php-check -r --format junit ./exports/ > junit.xml
+vendor/bin/xrechnung-php-check -r --profile xrechnung-3.0 --format json ./exports/
+```
+
+| Flag | Default | Description |
+|---|---|---|
+| `--profile <auto\|xrechnung-3.0\|en16931>` | `auto` | Auto-detects XRechnung 3.0.x vs EN 16931 |
+| `--format <text\|json\|sarif\|junit>` | `text` | Human output, JSON, SARIF 2.1.0, or JUnit XML |
+| `--lang <de\|en>` | `de` | Diagnostic hint language |
+| `-r, --recursive` | `false` | Recursively scan directories for `.xml` and `.pdf` |
+| `--fail-on-warning` | `false` | Exit code `1` when warnings are emitted |
+
+---
+
+## Copy-Paste Shopware 6 & WooCommerce Integration
+
+- **Shopware 6 pre-dispatch Symfony guard:** [examples/shopware6/XRechnungExportGuardSubscriber.php](examples/shopware6/XRechnungExportGuardSubscriber.php)
+- **WooCommerce / Germanized / German Market hook:** [examples/woocommerce/woocommerce-xrechnung-guard.php](examples/woocommerce/woocommerce-xrechnung-guard.php)
+
+```php
+// Minimal WooCommerce / Shopware pre-flight check (0 ms network overhead)
+$result = (new \Liebreich\XRechnung\Validator())->validatePdfBytes($pdfBinary, 'order-10042.pdf');
+if (!$result->valid) {
+    // Block broken export before DATEV / Peppol / B2B customer rejection
+    throw new \RuntimeException($result->findings[0]->ruleId . ': ' . $result->findings[0]->message);
+}
+```
+
+---
+
+## Related Zero-Egress E-Rechnung Tools by Liebreich Software
+
+- **Live Browser-RAM Interactive Validator (XML + ZUGFeRD PDF/A-3, 0 Bytes Upload):** [liebreich-software.github.io/xrechnung-cli/](https://liebreich-software.github.io/xrechnung-cli/)
+- **Node.js CLI (`npx`):** [Liebreich-Software/xrechnung-cli](https://github.com/Liebreich-Software/xrechnung-cli)
+- **GitHub Action (Sticky PR Badge + SARIF):** [Liebreich-Software/xrechnung-en16931-action](https://github.com/Liebreich-Software/xrechnung-en16931-action)
+- **JetBrains IDE Plugins (PhpStorm / IntelliJ / WebStorm):** [XRechnung Validator Lite (Free)](https://plugins.jetbrains.com/plugin/37588-xrechnung-3-0-zugferd-validator-lite) · [Pro](https://plugins.jetbrains.com/plugin/37131-xrechnung-3-0-zugferd-en-16931-live-validator)
+- **German `BR-DE-*` / `BR-CO-*` Error Guides:** [liebreichsoftware.com/tools/de/xrechnung-fehler/](https://liebreichsoftware.com/tools/de/xrechnung-fehler/)
+
+## Rejected Shopware / WooCommerce / ERP Export Before `01.01.2027`?
+If DATEV, Lexware, sevDesk, Peppol, or public-sector portals reject your generated E-Rechnung:
+- **48h Exportfehler-Diagnose & Musterbeleg-Fix (inkl. KoSIT-Prüfbericht & Ursachenliste):** **390 € Endpreis gemäß § 19 UStG** -> [Self-Serve 48h Export-Fix bestellen](https://liebreichsoftware.com/de/fixpaket-48h.html?paket=erechnung-fix-390&src=php-cli)
+
+*Technical EN 16931 validation only — not legal or tax advice.*

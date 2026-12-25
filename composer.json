@@ -1,0 +1,63 @@
+{
+  "name": "liebreich/xrechnung-zugferd-validator",
+  "description": "Zero-dependency, zero-egress PHP 8.1+ EN 16931 / XRechnung 3.0.2 (UBL 2.1 & UN/CEFACT CII) and ZUGFeRD 2.3 / Factur-X PDF/A-3 validator for Shopware 6, WooCommerce, and German ERP pipelines.",
+  "type": "library",
+  "license": "MIT",
+  "homepage": "https://liebreich-software.github.io/xrechnung-cli/",
+  "keywords": [
+    "xrechnung",
+    "xrechnung-3",
+    "zugferd",
+    "zugferd-2",
+    "factur-x",
+    "en16931",
+    "e-rechnung",
+    "einvoice",
+    "shopware",
+    "woocommerce",
+    "php",
+    "ubl",
+    "cii",
+    "leitweg-id",
+    "iban",
+    "kosit",
+    "peppol",
+    "zero-egress"
+  ],
+  "authors": [
+    {
+      "name": "Liebreich Software",
+      "email": "support@liebreichsoftware.com",
+      "homepage": "https://liebreichsoftware.com"
+    }
+  ],
+  "support": {
+    "issues": "https://github.com/Liebreich-Software/xrechnung-zugferd-php/issues",
+    "source": "https://github.com/Liebreich-Software/xrechnung-zugferd-php",
+    "docs": "https://liebreich-software.github.io/xrechnung-cli/"
+  },
+  "require": {
+    "php": ">=8.1",
+    "ext-dom": "*",
+    "ext-libxml": "*",
+    "ext-zlib": "*"
+  },
+  "autoload": {
+    "psr-4": {
+      "Liebreich\\XRechnung\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Liebreich\\XRechnung\\Tests\\": "tests/"
+    }
+  },
+  "bin": [
+    "bin/xrechnung-php-check"
+  ],
+  "scripts": {
+    "test": "@php tests/run.php"
+  },
+  "minimum-stability": "stable",
+  "prefer-stable": true
+}
