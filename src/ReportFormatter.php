@@ -10,8 +10,18 @@ namespace Liebreich\XRechnung;
 final class ReportFormatter
 {
     public const RULE_DOCS_URL = 'https://liebreichsoftware.com/tools/de/xrechnung-fehler/';
-    public const RESCUE_URL = 'https://liebreichsoftware.com/de/fixpaket-48h.html?paket=erechnung-fix-390&src=php-cli';
+    public const RESCUE_URL = 'https://liebreichsoftware.com/de/e-rechnung-48h-fix/?src=php-cli';
+    public const DIAGNOSE_BASE_URL = 'https://liebreichsoftware.com/tools/de/xrechnung-zugferd-pruefen/';
     public const REPO_URL = 'https://github.com/Liebreich-Software/xrechnung-zugferd-php';
+
+    public static function diagnoseUrl(?string $ruleId = null): string
+    {
+        $code = trim((string) $ruleId);
+        if ($code === '') {
+            return self::DIAGNOSE_BASE_URL . '#diagnose-ohne-rechnung';
+        }
+        return self::DIAGNOSE_BASE_URL . '?code=' . rawurlencode(strtoupper($code)) . '#diagnose-ohne-rechnung';
+    }
 
     public static function rescueHint(string $lang = 'de'): string
     {
@@ -40,8 +50,18 @@ final class ReportFormatter
         }
 
         if ($totalErrors > 0) {
+            $firstErrCode = null;
+            foreach ($results as $r) {
+                foreach ($r->findings as $f) {
+                    if ($f->severity === 'ERROR' && $f->ruleId !== '') {
+                        $firstErrCode = $f->ruleId;
+                        break 2;
+                    }
+                }
+            }
             $lines[] = '';
             $lines[] = 'Rule Docs: ' . self::RULE_DOCS_URL;
+            $lines[] = '19 € Einzelfehler-Diagnose (0 Upload, § 19 UStG): ' . self::diagnoseUrl($firstErrCode);
             $lines[] = self::rescueHint($lang);
         }
 

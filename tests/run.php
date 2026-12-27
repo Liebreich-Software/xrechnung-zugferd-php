@@ -521,7 +521,7 @@ runTest('19_cli_formats_exit_codes_and_error_only_hint', static function (): voi
     exec("{$bin} -r " . escapeshellarg($tmpDir), $outOk, $codeOk);
     $textOk = implode("\n", $outOk);
     assertSame(0, $codeOk, 'CLI exit 0 on valid dir');
-    assertTrue(!str_contains($textOk, 'fixpaket-48h'), 'No rescue hint emitted when invoice is valid');
+    assertTrue(!str_contains($textOk, 'e-rechnung-48h-fix'), 'No rescue hint emitted when invoice is valid');
 
     // Add invalid invoice -> exit 1 + tasteful error-only § 19 UStG hint
     $badFile = $tmpDir . '/sub/bad.xml';
@@ -533,7 +533,7 @@ runTest('19_cli_formats_exit_codes_and_error_only_hint', static function (): voi
     $textFail = implode("\n", $outFail);
     assertSame(1, $codeFail, 'CLI exit 1 on invalid dir');
     assertTrue(str_contains($textFail, 'BR-DE-15'), 'Text output reports BR-DE-15');
-    assertTrue(str_contains($textFail, 'https://liebreichsoftware.com/de/fixpaket-48h.html?paket=erechnung-fix-390&src=php-cli'), 'Error-only rescue URL emitted');
+    assertTrue(str_contains($textFail, 'https://liebreichsoftware.com/de/e-rechnung-48h-fix/?src=php-cli'), 'Error-only rescue URL emitted');
     assertTrue(str_contains($textFail, '390 € Endpreis gemäß § 19 UStG'), '§ 19 UStG Endpreis wording emitted');
 
     // JSON format
