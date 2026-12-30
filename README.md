@@ -20,13 +20,9 @@
 
 ## Installation
 
-### Via Composer (Packagist / VCS)
+### Via Composer (GitHub VCS — works immediately)
 
-```bash
-composer require liebreich/xrechnung-zugferd-validator
-```
-
-Or directly from GitHub VCS (works immediately before Packagist indexing):
+> **Note:** Packagist indexing for `liebreich/xrechnung-zugferd-validator` is not yet live (`HTTP 404` on `packagist.org`). Use the GitHub VCS repository entry below:
 
 ```json
 {
