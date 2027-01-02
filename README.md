@@ -143,3 +143,5 @@ If DATEV, Steuerberater, Lexware, sevDesk, Peppol, or public-sector portals requ
   - [Connect-EOS `31.01.2027` Migrations-Hub](https://liebreichsoftware.com/atlassian-connect-eos-migration/) · [20 % DACH Solution-Partner-Kit (Free 1–10 User Sandbox)](https://liebreichsoftware.com/de/partner/atlassian/) · [Zero-Egress Trust Center](https://liebreichsoftware.com/trust/) · [DORA Resilience Copilot](https://liebreichsoftware.com/apps/dora-resilience/)
 
 *Technical EN 16931 validation only — not legal or tax advice.*
+
+- **Empirische KoSIT v1.6.3 Validator-Benchmark-Studie (`XPTY0004` & Blindspots):** [liebreichsoftware.com/studien/kosit-xrechnung-2027-validator-benchmark/](https://liebreichsoftware.com/studien/kosit-xrechnung-2027-validator-benchmark/)
